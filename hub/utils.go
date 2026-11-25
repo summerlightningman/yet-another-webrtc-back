@@ -1,4 +1,4 @@
-package main
+package hub
 
 import "math/rand/v2"
 

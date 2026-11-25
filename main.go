@@ -4,6 +4,8 @@ import (
 	"log"
 	"net/http"
 
+	hubModule "webrtc-backend/hub"
+
 	"github.com/gorilla/websocket"
 )
 
@@ -17,7 +19,7 @@ func Health(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte("I'm healthy!"))
 }
 
-func HandleJoin(hub *Hub) func(http.ResponseWriter, *http.Request) {
+func HandleJoin(hub *hubModule.Hub) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		roomId := r.URL.Query().Get("roomId")
 		name := r.URL.Query().Get("name")
@@ -46,7 +48,7 @@ func HandleJoin(hub *Hub) func(http.ResponseWriter, *http.Request) {
 }
 
 func main() {
-	hub := NewHub()
+	hub := hubModule.NewHub()
 	go hub.Run()
 
 	http.HandleFunc("/health", Health)
