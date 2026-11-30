@@ -39,9 +39,9 @@ func HandleJoin(hub *hubModule.Hub) func(http.ResponseWriter, *http.Request) {
 		}
 
 		log.Printf("Send RoomID=%s, Name=%s to hub joinRoom\n", roomId, name)
-		hub.joinRoom <- UserPayload{
-			RoomId:      roomId,
+		hub.JoinRoom <- hubModule.UserPayload{
 			DisplayName: name,
+			RoomId:      roomId,
 			Conn:        conn,
 		}
 	}

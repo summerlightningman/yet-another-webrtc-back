@@ -31,7 +31,7 @@ func (u *User) ReadPump() {
 		err := u.conn.ReadJSON(&message)
 		log.Println("Read Message:", message)
 		if err != nil {
-			log.Println("read error:", err)
+			log.Println("read error in user.ReadPump:", err)
 			return
 		}
 
@@ -44,7 +44,7 @@ func (u *User) WritePump() {
 		_ = u.conn.SetWriteDeadline(time.Now().Add(writeWait))
 
 		if err := u.conn.WriteJSON(message); err != nil {
-			log.Println("write error:", err)
+			log.Println("write error in user.WritePump:", err)
 			return
 		}
 	}

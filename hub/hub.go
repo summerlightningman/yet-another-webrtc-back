@@ -1,7 +1,6 @@
 package hub
 
 import (
-	"fmt"
 	"log"
 
 	"github.com/gorilla/websocket"
@@ -40,12 +39,27 @@ func (h *Hub) handleJoinRoom(payload UserPayload) {
 	room.Join(newUser)
 	h.roomByUser[newUser.Id] = room
 
-	h.Broadcast <- BroadcastMessage{
-		Type: RoomState,
-		User: h.roommateFromUser(newUser),
-	}
+	h.trySend(newUser, BroadcastMessage{
+		Type:      Introduction,
+		Roommates: h.getRoommates(room),
+		User:      h.roommateFromUser(newUser),
+		Messages:  room.Messages,
+	})
 
 	log.Printf("Send to broadcast introduction to %s\n", newUser.DisplayName)
+	h.broadcastRoomState(BroadcastMessage{
+		Type: JoinRoom,
+		User: h.roommateFromUser(newUser),
+		Room: room,
+	})
+}
+
+func (h *Hub) broadcastRoomState(message BroadcastMessage) {
+	if message.Type == JoinRoom || message.Type == RoomState {
+		message.Messages = message.Room.Messages
+		message.Roommates = h.getRoommates(message.Room)
+	}
+	h.Broadcast <- message
 }
 
 func (h *Hub) getRoommates(room *Room) []Roommate {
@@ -57,55 +71,46 @@ func (h *Hub) getRoommates(room *Room) []Roommate {
 }
 
 func (h *Hub) handleLeaveRoom(userID UserID) {
+	log.Println("Leave room:", userID)
 	room, ok := h.roomByUser[userID]
+
 	if !ok {
+		log.Printf("Leave room: %s not found\n", userID)
 		return
 	}
 	user, exists := room.Users[userID]
 	room.Leave(userID)
 	delete(h.roomByUser, userID)
 	if exists {
+		log.Printf("Leave room: %s chan closed\n", userID)
 		close(user.Send)
 	}
 	if len(room.Users) == 0 {
+		log.Printf("Leave room: %s room %s removed\n", userID, room.Id)
 		delete(h.rooms, room.Id)
 	} else {
+		log.Printf("Leave room: %s send broadcast message\n", userID)
 		message := BroadcastMessage{
-			Type: RoomState,
+			Type: LeaveRoom,
 			Room: room,
-			Text: fmt.Sprintf("Пользователь %s покинул комнату", user.DisplayName),
+			User: h.roommateFromUser(user),
 		}
 		h.Broadcast <- message
 	}
 }
 
-func (h *Hub) handleRoomUpdate(userID UserID) {}
-
 func (h *Hub) Run() {
 	for {
 		select {
-		case payload := <-h.joinRoom:
+		case payload := <-h.JoinRoom:
 			h.handleJoinRoom(payload)
 
 		case message := <-h.Broadcast:
-			room, ok := h.roomByUser[message.User.Id]
-			if !ok {
-				h.handleLeaveRoom(message.User.Id)
-				continue
-			}
-			switch message.Type {
-			case RoomState:
-				roommates := h.getRoommates(room)
-				for _, user := range room.Users {
-					message := BroadcastMessage{
-						Type:      RoomState,
-						Roommates: roommates,
-						Room:      room,
-						User:      h.roommateFromUser(user),
-						Text:      message.Text,
-					}
-					h.trySend(user, message)
-				}
+			room := message.Room
+			log.Printf("Broadcast Message to RoomID=%s\n", room.Id)
+			roommates := room.Users
+			for _, roommate := range roommates {
+				h.trySend(roommate, message)
 			}
 		case userID := <-h.LeaveRoom:
 			h.handleLeaveRoom(userID)

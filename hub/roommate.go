@@ -8,7 +8,7 @@ type Roommate struct {
 }
 
 type RoommateInCache struct {
-	value *Roommate
+	value Roommate
 	next  *RoommateInCache
 	prev  *RoommateInCache
 }
@@ -20,7 +20,7 @@ type RoommateCache struct {
 	tail *RoommateInCache
 }
 
-func (c *RoommateCache) put(userId UserID, value *Roommate) {
+func (c *RoommateCache) put(userId UserID, value Roommate) {
 	item, ok := c.lru[userId]
 	if !ok {
 		item = &RoommateInCache{value: value}
@@ -34,10 +34,10 @@ func (c *RoommateCache) put(userId UserID, value *Roommate) {
 	c.promote(item)
 }
 
-func (c *RoommateCache) get(userId UserID) (*Roommate, error) {
+func (c *RoommateCache) get(userId UserID) (Roommate, error) {
 	item, ok := c.lru[userId]
 	if !ok {
-		return &Roommate{}, errors.New("not found")
+		return Roommate{}, errors.New("not found")
 	}
 
 	c.promote(item)
@@ -61,15 +61,15 @@ func (c *RoommateCache) detach(item *RoommateInCache) {
 	next.prev = prev
 }
 
-func (c *RoommateCache) RoommateFromUser(user *User) *Roommate {
+func (c *RoommateCache) RoommateFromUser(user *User) Roommate {
 	roommate, err := c.get(user.Id)
 	if err != nil {
 		newRoommate := Roommate{
 			Id:          user.Id,
 			DisplayName: user.DisplayName,
 		}
-		c.put(user.Id, &newRoommate)
-		return &newRoommate
+		c.put(user.Id, newRoommate)
+		return newRoommate
 	}
 	c.put(user.Id, roommate)
 
