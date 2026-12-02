@@ -27,7 +27,7 @@ func (u *User) ReadPump() {
 	}()
 
 	for {
-		var message BroadcastMessage
+		var message UserMessage
 		err := u.conn.ReadJSON(&message)
 		log.Println("Read Message:", message)
 		if err != nil {
@@ -35,7 +35,19 @@ func (u *User) ReadPump() {
 			return
 		}
 
-		u.hub.Broadcast <- message
+		if message.Type != Text {
+			return
+		}
+		broadcastMessage := BroadcastMessage{
+			Type: message.Type,
+			User: Roommate{
+				Id:          u.Id,
+				DisplayName: u.DisplayName,
+			},
+			Text: message.Text,
+		}
+
+		u.hub.Broadcast <- broadcastMessage
 	}
 }
 

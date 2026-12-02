@@ -1,5 +1,7 @@
 package hub
 
+import "time"
+
 type RoomID = string
 
 type Room struct {
@@ -23,6 +25,12 @@ func (r *Room) Leave(userId UserID) {
 	delete(r.Users, userId)
 }
 
-func (r *Room) OnMessage(message RoomMessage) {
-	r.Messages = append(r.Messages, message)
+func (r *Room) OnMessage(message BroadcastMessage) {
+	roomMessage := RoomMessage{
+		ID:       GenerateID(10, 15),
+		Text:     message.Text,
+		From:     message.User.Id,
+		Datetime: time.Now().Format("2006-01-02 15:04:05"),
+	}
+	r.Messages = append(r.Messages, roomMessage)
 }

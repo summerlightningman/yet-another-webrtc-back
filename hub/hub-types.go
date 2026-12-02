@@ -11,10 +11,10 @@ const (
 )
 
 type RoomMessage struct {
-	ID       string
-	Text     string
-	From     UserID
-	Datetime string
+	ID       string `json:"id"`
+	Text     string `json:"text"`
+	From     UserID `json:"from"`
+	Datetime string `json:"datetime"`
 }
 
 type BroadcastMessage struct {
@@ -23,8 +23,6 @@ type BroadcastMessage struct {
 	User      Roommate      `json:"user"`
 	Messages  []RoomMessage `json:"messages,omitempty"`
 	Text      string        `json:"text,omitempty"`
-	RoomID    string        `json:"roomId,omitempty"`
-	Room      *Room         `json:"-"`
 }
 
 type Hub struct {

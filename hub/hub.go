@@ -35,9 +35,9 @@ func (h *Hub) handleJoinRoom(payload UserPayload) {
 	}
 	id := GenerateID(8, 8)
 	newUser := NewUser(id, payload.DisplayName, h, payload.Conn)
+	h.roomByUser[newUser.Id] = room
 	log.Printf("New User=%s DisplayName=%s\n", newUser.Id, newUser.DisplayName)
 	room.Join(newUser)
-	h.roomByUser[newUser.Id] = room
 
 	h.trySend(newUser, BroadcastMessage{
 		Type:      Introduction,
@@ -50,14 +50,13 @@ func (h *Hub) handleJoinRoom(payload UserPayload) {
 	h.broadcastRoomState(BroadcastMessage{
 		Type: JoinRoom,
 		User: h.roommateFromUser(newUser),
-		Room: room,
-	})
+	}, room)
 }
 
-func (h *Hub) broadcastRoomState(message BroadcastMessage) {
+func (h *Hub) broadcastRoomState(message BroadcastMessage, room *Room) {
 	if message.Type == JoinRoom || message.Type == RoomState {
-		message.Messages = message.Room.Messages
-		message.Roommates = h.getRoommates(message.Room)
+		message.Messages = room.Messages
+		message.Roommates = h.getRoommates(room)
 	}
 	h.Broadcast <- message
 }
@@ -92,7 +91,6 @@ func (h *Hub) handleLeaveRoom(userID UserID) {
 		log.Printf("Leave room: %s send broadcast message\n", userID)
 		message := BroadcastMessage{
 			Type: LeaveRoom,
-			Room: room,
 			User: h.roommateFromUser(user),
 		}
 		h.Broadcast <- message
@@ -106,8 +104,15 @@ func (h *Hub) Run() {
 			h.handleJoinRoom(payload)
 
 		case message := <-h.Broadcast:
-			room := message.Room
+			room, ok := h.roomByUser[message.User.Id]
+			if !ok {
+				continue
+			}
 			log.Printf("Broadcast Message to RoomID=%s\n", room.Id)
+			if message.Type == Text {
+				room.OnMessage(message)
+			}
+
 			roommates := room.Users
 			for _, roommate := range roommates {
 				h.trySend(roommate, message)
