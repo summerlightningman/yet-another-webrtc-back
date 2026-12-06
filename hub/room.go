@@ -25,7 +25,7 @@ func (r *Room) Leave(userId UserID) {
 	delete(r.Users, userId)
 }
 
-func (r *Room) OnMessage(message BroadcastMessage) {
+func (r *Room) OnMessage(message BroadcastMessage) RoomMessage {
 	roomMessage := RoomMessage{
 		ID:       GenerateID(10, 15),
 		Text:     message.Text,
@@ -33,4 +33,5 @@ func (r *Room) OnMessage(message BroadcastMessage) {
 		Datetime: time.Now().Format("2006-01-02 15:04:05"),
 	}
 	r.Messages = append(r.Messages, roomMessage)
+	return roomMessage
 }

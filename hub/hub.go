@@ -110,7 +110,7 @@ func (h *Hub) Run() {
 			}
 			log.Printf("Broadcast Message to RoomID=%s\n", room.Id)
 			if message.Type == Text {
-				room.OnMessage(message)
+				message.Messages = []RoomMessage{room.OnMessage(message)} // TODO: Пересмотреть
 			}
 
 			roommates := room.Users
