@@ -8,6 +8,9 @@ const (
 	LeaveRoom
 	Text
 	RoomState
+
+	CallInvite
+	CallAccept
 )
 
 type RoomMessage struct {

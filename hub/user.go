@@ -35,7 +35,7 @@ func (u *User) ReadPump() {
 			return
 		}
 
-		if message.Type != Text {
+		if message.Type != Text && message.Type != CallAccept && message.Type != CallInvite {
 			return
 		}
 		broadcastMessage := BroadcastMessage{
