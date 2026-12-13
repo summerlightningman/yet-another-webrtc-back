@@ -54,8 +54,10 @@ func (h *Hub) handleJoinRoom(payload UserPayload) {
 }
 
 func (h *Hub) broadcastRoomState(message BroadcastMessage, room *Room) {
-	if message.Type == JoinRoom || message.Type == RoomState {
+	if message.Type == RoomState {
 		message.Messages = room.Messages
+	}
+	if message.Type == JoinRoom || message.Type == RoomState {
 		message.Roommates = h.getRoommates(room)
 	}
 	h.Broadcast <- message
@@ -89,11 +91,12 @@ func (h *Hub) handleLeaveRoom(userID UserID) {
 		delete(h.rooms, room.Id)
 	} else {
 		log.Printf("Leave room: %s send broadcast message\n", userID)
-		message := BroadcastMessage{
-			Type: LeaveRoom,
-			User: h.roommateFromUser(user),
+		for _, roomUser := range room.Users {
+			h.trySend(roomUser, BroadcastMessage{
+				Type: LeaveRoom,
+				User: h.roommateFromUser(user),
+			})
 		}
-		h.Broadcast <- message
 	}
 }
 

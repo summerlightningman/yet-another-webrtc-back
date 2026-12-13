@@ -28,6 +28,7 @@ func (c *RoommateCache) put(userId UserID, value Roommate) {
 			delete(c.lru, c.tail.prev.value.Id)
 			c.detach(c.tail.prev)
 		}
+		c.lru[userId] = item
 	} else {
 		c.lru[userId].value = value
 	}

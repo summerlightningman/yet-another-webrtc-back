@@ -71,10 +71,6 @@ func NewUser(id UserID, displayName string, hub *Hub, conn *websocket.Conn) *Use
 		Send:        make(chan BroadcastMessage, sendBufferSize),
 	}
 
-	conn.SetCloseHandler(func(code int, text string) error {
-		hub.LeaveRoom <- id
-		return nil
-	})
 	go user.ReadPump()
 	go user.WritePump()
 
