@@ -18,6 +18,7 @@ type User struct {
 	hub         *Hub
 	conn        *websocket.Conn
 	Send        chan BroadcastMessage
+	SendCall    chan SignallingMessage
 }
 
 func (u *User) ReadPump() {
@@ -35,9 +36,6 @@ func (u *User) ReadPump() {
 			return
 		}
 
-		if message.Type != Text && message.Type != CallAccept && message.Type != CallInvite {
-			return
-		}
 		broadcastMessage := BroadcastMessage{
 			Type: message.Type,
 			User: Roommate{
@@ -52,12 +50,19 @@ func (u *User) ReadPump() {
 }
 
 func (u *User) WritePump() {
-	for message := range u.Send {
+	for {
 		_ = u.conn.SetWriteDeadline(time.Now().Add(writeWait))
-
-		if err := u.conn.WriteJSON(message); err != nil {
-			log.Println("write error in user.WritePump:", err)
-			return
+		select {
+		case message := <-u.Send:
+			if err := u.conn.WriteJSON(message); err != nil {
+				log.Println("write error in user.WritePump.Send:", err)
+				return
+			}
+		case message := <-u.SendCall:
+			if err := u.conn.WriteJSON(message); err != nil {
+				log.Println("write error in user.WritePump.SendCall:", err)
+				return
+			}
 		}
 	}
 }
@@ -69,6 +74,7 @@ func NewUser(id UserID, displayName string, hub *Hub, conn *websocket.Conn) *Use
 		hub:         hub,
 		conn:        conn,
 		Send:        make(chan BroadcastMessage, sendBufferSize),
+		SendCall:    make(chan SignallingMessage, sendBufferSize),
 	}
 
 	go user.ReadPump()

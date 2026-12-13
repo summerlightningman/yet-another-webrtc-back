@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"fmt"
 	"log"
 
 	"github.com/gorilla/websocket"
@@ -120,6 +121,26 @@ func (h *Hub) Run() {
 			for _, roommate := range roommates {
 				h.trySend(roommate, message)
 			}
+		case message := <-h.Signalling:
+			senderRoom, senderOk := h.roomByUser[message.From]
+			if !senderOk {
+				continue
+			}
+			toRoom, toOk := h.roomByUser[message.To]
+			if !toOk {
+				continue
+			}
+			if senderRoom.Id != toRoom.Id {
+				fmt.Printf("Room ids are different %s %s\n", senderRoom.Id, toRoom.Id)
+				continue
+			}
+			to, ok := toRoom.Users[message.To]
+			if !ok {
+				fmt.Printf("User to signalling not found %s\n", toRoom.Id, toRoom.Id)
+				continue
+			}
+			to.SendCall <- message
+
 		case userID := <-h.LeaveRoom:
 			h.handleLeaveRoom(userID)
 		}

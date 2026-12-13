@@ -9,8 +9,11 @@ const (
 	Text
 	RoomState
 
-	CallInvite
-	CallAccept
+	CallInvite  // A -> B
+	CallAccept  // B -> A
+	CallDecline // B -> A
+	CallLeave   // Any
+	CallEnd     // Server
 )
 
 type RoomMessage struct {
@@ -28,12 +31,20 @@ type BroadcastMessage struct {
 	Text      string        `json:"text,omitempty"`
 }
 
+type SignallingMessage struct {
+	Type   MessageType `json:"type"`
+	From   UserID      `json:"from"`
+	To     UserID      `json:"to"`
+	CallID string      `json:"callId"`
+}
+
 type Hub struct {
 	rooms         map[RoomID]*Room
 	roomByUser    map[UserID]*Room
 	JoinRoom      chan UserPayload
 	LeaveRoom     chan UserID
 	Broadcast     chan BroadcastMessage
+	Signalling    chan SignallingMessage
 	roommateCache RoommateCache
 }
 
@@ -44,6 +55,7 @@ func NewHub() *Hub {
 		JoinRoom:      make(chan UserPayload, 100),
 		LeaveRoom:     make(chan UserID, 100),
 		Broadcast:     make(chan BroadcastMessage, 100),
+		Signalling:    make(chan SignallingMessage, 100),
 		roommateCache: NewRoommateCache(1000),
 	}
 }
