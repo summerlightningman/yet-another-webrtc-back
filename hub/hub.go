@@ -1,7 +1,6 @@
 package hub
 
 import (
-	"fmt"
 	"log"
 
 	"github.com/gorilla/websocket"
@@ -122,21 +121,29 @@ func (h *Hub) Run() {
 				h.trySend(roommate, message)
 			}
 		case message := <-h.Signalling:
+			if message.To == "" || message.CallID == "" || message.To == message.From {
+				log.Printf("Signalling dropped: invalid to/callId from=%s to=%s callId=%s\n", message.From, message.To, message.CallID)
+				continue
+			}
+
 			senderRoom, senderOk := h.roomByUser[message.From]
 			if !senderOk {
 				continue
 			}
+
 			toRoom, toOk := h.roomByUser[message.To]
 			if !toOk {
+				log.Printf("Signalling: recipient %s not found (from=%s)\n", message.To, message.From)
 				continue
 			}
 			if senderRoom.Id != toRoom.Id {
-				fmt.Printf("Room ids are different %s %s\n", senderRoom.Id, toRoom.Id)
+				log.Printf("Signalling: room mismatch %s %s\n", senderRoom.Id, toRoom.Id)
 				continue
 			}
+
 			to, ok := toRoom.Users[message.To]
 			if !ok {
-				fmt.Printf("User to signalling not found %s\n", toRoom.Id, toRoom.Id)
+				log.Printf("Signalling: user %s not in room %s\n", message.To, toRoom.Id)
 				continue
 			}
 			to.SendCall <- message
