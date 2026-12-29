@@ -60,7 +60,34 @@ func (h *Hub) broadcastRoomState(message BroadcastMessage, room *Room) {
 	if message.Type == JoinRoom || message.Type == RoomState {
 		message.Roommates = h.getRoommates(room)
 	}
-	h.Broadcast <- message
+	h.deliverRoomMessage(message)
+}
+
+func (h *Hub) deliverRoomMessage(message BroadcastMessage) {
+	room, ok := h.roomByUser[message.User.Id]
+	if !ok {
+		return
+	}
+	log.Printf("Broadcast Message to RoomID=%s\n", room.Id)
+	if message.Type == Text {
+		message.Messages = []RoomMessage{room.OnMessage(message)} // TODO: Пересмотреть
+	}
+
+	for _, roommate := range room.Users {
+		h.trySend(roommate, message)
+	}
+}
+
+func (h *Hub) closeUserChannels(user *User) {
+	if user == nil {
+		return
+	}
+	if user.Send != nil {
+		close(user.Send)
+	}
+	if user.SendCall != nil {
+		close(user.SendCall)
+	}
 }
 
 func (h *Hub) getRoommates(room *Room) []Roommate {
@@ -79,12 +106,13 @@ func (h *Hub) handleLeaveRoom(userID UserID) {
 		log.Printf("Leave room: %s not found\n", userID)
 		return
 	}
+	h.endCallForUser(userID, CallEndReasonPeerLeft)
 	user, exists := room.Users[userID]
 	room.Leave(userID)
 	delete(h.roomByUser, userID)
 	if exists {
 		log.Printf("Leave room: %s chan closed\n", userID)
-		close(user.Send)
+		h.closeUserChannels(user)
 	}
 	if len(room.Users) == 0 {
 		log.Printf("Leave room: %s room %s removed\n", userID, room.Id)
@@ -107,46 +135,9 @@ func (h *Hub) Run() {
 			h.handleJoinRoom(payload)
 
 		case message := <-h.Broadcast:
-			room, ok := h.roomByUser[message.User.Id]
-			if !ok {
-				continue
-			}
-			log.Printf("Broadcast Message to RoomID=%s\n", room.Id)
-			if message.Type == Text {
-				message.Messages = []RoomMessage{room.OnMessage(message)} // TODO: Пересмотреть
-			}
-
-			roommates := room.Users
-			for _, roommate := range roommates {
-				h.trySend(roommate, message)
-			}
+			h.deliverRoomMessage(message)
 		case message := <-h.Signalling:
-			if message.To == "" || message.CallID == "" || message.To == message.From {
-				log.Printf("Signalling dropped: invalid to/callId from=%s to=%s callId=%s\n", message.From, message.To, message.CallID)
-				continue
-			}
-
-			senderRoom, senderOk := h.roomByUser[message.From]
-			if !senderOk {
-				continue
-			}
-
-			toRoom, toOk := h.roomByUser[message.To]
-			if !toOk {
-				log.Printf("Signalling: recipient %s not found (from=%s)\n", message.To, message.From)
-				continue
-			}
-			if senderRoom.Id != toRoom.Id {
-				log.Printf("Signalling: room mismatch %s %s\n", senderRoom.Id, toRoom.Id)
-				continue
-			}
-
-			to, ok := toRoom.Users[message.To]
-			if !ok {
-				log.Printf("Signalling: user %s not in room %s\n", message.To, toRoom.Id)
-				continue
-			}
-			to.SendCall <- message
+			h.handleSignalling(message)
 
 		case userID := <-h.LeaveRoom:
 			h.handleLeaveRoom(userID)

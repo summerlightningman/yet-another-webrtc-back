@@ -36,11 +36,37 @@ type SignallingMessage struct {
 	From   UserID      `json:"from"`
 	To     UserID      `json:"to"`
 	CallID string      `json:"callId"`
+	Reason string      `json:"reason,omitempty"`
+}
+
+type CallPhase string
+
+const (
+	CallPhaseRinging CallPhase = "ringing"
+	CallPhaseActive  CallPhase = "active"
+)
+
+const (
+	CallEndReasonLeave       = "leave"
+	CallEndReasonDecline     = "decline"
+	CallEndReasonPeerLeft    = "peer_left"
+	CallEndReasonBusy        = "busy"
+	CallEndReasonUnavailable = "unavailable"
+	CallEndReasonFailed      = "failed"
+)
+
+type Call struct {
+	ID     string
+	Caller UserID
+	Callee UserID
+	Phase  CallPhase
 }
 
 type Hub struct {
 	rooms         map[RoomID]*Room
 	roomByUser    map[UserID]*Room
+	callsByID     map[string]*Call
+	callByUser    map[UserID]string
 	JoinRoom      chan UserPayload
 	LeaveRoom     chan UserID
 	Broadcast     chan BroadcastMessage
@@ -52,6 +78,8 @@ func NewHub() *Hub {
 	return &Hub{
 		rooms:         make(map[RoomID]*Room, 100),
 		roomByUser:    make(map[UserID]*Room, 100),
+		callsByID:     make(map[string]*Call, 100),
+		callByUser:    make(map[UserID]string, 100),
 		JoinRoom:      make(chan UserPayload, 100),
 		LeaveRoom:     make(chan UserID, 100),
 		Broadcast:     make(chan BroadcastMessage, 100),

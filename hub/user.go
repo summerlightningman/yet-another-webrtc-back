@@ -36,8 +36,8 @@ func (u *User) ReadPump() {
 			return
 		}
 
-		if message.Type == CallInvite || message.Type == CallAccept || message.Type == CallDecline || message.Type == CallLeave {
-			if message.To == "" || message.CallID == "" {
+		if isClientCallMessage(message.Type) {
+			if !clientCallMessageValid(message) {
 				log.Println("drop signalling message: empty to or callId", message)
 				continue
 			}
@@ -52,8 +52,13 @@ func (u *User) ReadPump() {
 			continue
 		}
 
+		if message.Type != Text {
+			log.Println("drop non-text client message", message)
+			continue
+		}
+
 		broadcastMessage := BroadcastMessage{
-			Type: message.Type,
+			Type: Text,
 			User: Roommate{
 				Id:          u.Id,
 				DisplayName: u.DisplayName,
@@ -68,13 +73,25 @@ func (u *User) ReadPump() {
 func (u *User) WritePump() {
 	for {
 		select {
-		case message := <-u.Send:
+		case message, ok := <-u.Send:
+			if !ok {
+				return
+			}
+			if u.conn == nil {
+				return
+			}
 			_ = u.conn.SetWriteDeadline(time.Now().Add(writeWait))
 			if err := u.conn.WriteJSON(message); err != nil {
 				log.Println("write error in user.WritePump.Send:", err)
 				return
 			}
-		case message := <-u.SendCall:
+		case message, ok := <-u.SendCall:
+			if !ok {
+				return
+			}
+			if u.conn == nil {
+				return
+			}
 			_ = u.conn.SetWriteDeadline(time.Now().Add(writeWait))
 			if err := u.conn.WriteJSON(message); err != nil {
 				log.Println("write error in user.WritePump.SendCall:", err)
